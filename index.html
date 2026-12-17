@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2027 사진 달력·카드 만들기</title>
+<meta name="claude:search" content="내 사진으로 2027년 월별 달력과 연말 카드를 만드는 웹앱. 사진을 올리고 달과 테마(크림, 미니멀 화이트, 크리스마스)를 고른 뒤 문구와 기념일 메모를 넣으면, A4 고화질 PNG로 저장하거나 인쇄할 수 있다. 한국 공휴일이 빨간 글씨로 표시되는 사진 달력 메이커.">
+<meta name="description" content="내 사진으로 2027년 달력과 연말 카드를 만들어 고화질 PNG로 저장하고 A4로 인쇄하는 무료 웹앱. 사진은 서버로 전송되지 않고 내 기기 안에서만 처리됩니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="2027 사진 달력·카드 만들기 (무료)">
+<meta property="og:description" content="사진 한 장으로 2027년 달력과 연말 카드를 만들어 저장·인쇄하세요. 한국 공휴일 자동 표시.">
+<!-- og:image를 쓰려면 같은 저장소에 1200×630 이미지(예: og.png)를 올리고 절대주소로 넣으세요:
+<meta property="og:image" content="https://아이디.github.io/저장소이름/og.png"> -->
+<meta name="theme-color" content="#5A3E2B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='6' y='10' width='52' height='48' rx='8' fill='%23F4ECDF' stroke='%235A3E2B' stroke-width='4'/%3E%3Crect x='6' y='10' width='52' height='14' rx='6' fill='%235A3E2B'/%3E%3Ctext x='32' y='50' font-size='22' text-anchor='middle' fill='%23C0392B' font-family='sans-serif' font-weight='700'%3E27%3C/text%3E%3C/svg%3E">
+
+<script>
+/* =====================================================================
+   ★ 수정하기 쉬운 설정 영역 ★
+   - 공휴일이 바뀌면 HOLIDAYS 배열만 고치면 됩니다. (형식: 'YYYY-MM-DD')
+   - 기준: 우주항공청 「2027년 월력요항」(2026년 6월 발표)
+     · 설날은 2/7(일)이라 연휴는 2/6~2/8, 대체공휴일 2/9(화)
+     · 노동절(5/1)·제헌절(7/17)은 2026년 법 개정으로 공휴일 지정 → 토요일이라 5/3, 7/19 대체공휴일
+     · 성탄절 12/25(토) → 12/27(월) 대체공휴일
+     · 현충일(6/6, 일)은 대체공휴일 대상이 아님
+   ===================================================================== */
+const YEAR = 2027;
+const HOLIDAYS = [
+  { date: '2027-01-01', name: '신정' },
+  { date: '2027-02-06', name: '설날 연휴' },
+  { date: '2027-02-07', name: '설날' },
+  { date: '2027-02-08', name: '설날 연휴' },
+  { date: '2027-02-09', name: '대체공휴일' },
+  { date: '2027-03-01', name: '삼일절' },
+  { date: '2027-05-01', name: '노동절' },
+  { date: '2027-05-03', name: '대체공휴일' },
+  { date: '2027-05-05', name: '어린이날' },
+  { date: '2027-05-13', name: '부처님오신날' },
+  { date: '2027-06-06', name: '현충일' },
+  { date: '2027-07-17', name: '제헌절' },
+  { date: '2027-07-19', name: '대체공휴일' },
+  { date: '2027-08-15', name: '광복절' },
+  { date: '2027-08-16', name: '대체공휴일' },
+  { date: '2027-09-14', name: '추석 연휴' },
+  { date: '2027-09-15', name: '추석' },
+  { date: '2027-09-16', name: '추석 연휴' },
+  { date: '2027-10-03', name: '개천절' },
+  { date: '2027-10-04', name: '대체공휴일' },
+  { date: '2027-10-09', name: '한글날' },
+  { date: '2027-10-11', name: '대체공휴일' },
+  { date: '2027-12-25', name: '성탄절' },
+  { date: '2027-12-27', name: '대체공휴일' }
+];
+const DEFAULT_TITLE = '2027년에도 평안하세요';
+const DEFAULT_BOTTOM = '오늘도 감사와 평안이 가득하기를';
+</script>
+
+<style>
+:root{
+  --bg:#FAF6F0; --card:#FFFFFF; --ink:#2B231D; --sub:#5E4F43; --line:#E2D5C4;
+  --accent:#6E4527; --accent-2:#8B5E3C; --soft:#F3EADD; --focus:#1F5FBF; --warn:#9A2B1F;
+  --font:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR","Nanum Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 var(--font);overflow-x:clip;word-break:keep-all}
+h1,h2,p{margin:0}
+:focus-visible{outline:4px solid var(--focus);outline-offset:3px;border-radius:6px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<a class="sr skip" href="#controls">설정으로 바로 가기</a>
+
+<style>
+.top{background:#5A3E2B;color:#FBF3E6;padding:22px 16px 20px}
+.top div{max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(26px,5vw,36px);line-height:1.2;font-weight:800}
+.top p{margin-top:8px;font-size:18px;color:#EADBC4}
+.inapp{background:#FFF3CD;color:#4A3500;border-bottom:2px solid #E5C66B;padding:14px 16px;font-size:18px}
+.inapp div{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+</style>
+<header class="top">
+  <div>
+    <h1>2027 사진 달력·카드 만들기</h1>
+    <p>사진 한 장으로 달력과 연말 카드를 만들어 저장·인쇄하세요. 사진은 내 기기 밖으로 나가지 않아요.</p>
+  </div>
+</header>
+<div class="inapp" id="inappBar" hidden>
+  <div>
+    <span id="inappMsg">카카오톡·인스타그램 같은 앱 안에서는 저장이 안 될 수 있어요. 오른쪽 위 메뉴(⋮ 또는 ⋯)에서 <b>다른 브라우저로 열기</b>를 눌러 주세요.</span>
+    <button type="button" class="btn small" id="kakaoOut" hidden>크롬·사파리로 열기</button>
+  </div>
+</div>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.pv-col{display:flex;flex-direction:column;gap:14px}
+.pv-box{background:#E9E1D6;border-radius:14px;padding:12px;display:flex;justify-content:center}
+#pv{display:block;width:100%;height:auto;background:#fff;border-radius:4px}
+.actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.links{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:18px}
+.links a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:4px;padding:10px 6px;min-height:48px;display:inline-flex;align-items:center}
+.links span{color:var(--line)}
+@media (min-width:960px){
+  .wrap{grid-template-columns:minmax(0,440px) minmax(0,1fr);align-items:start;gap:28px}
+  .ctrl-col{order:1}
+  .pv-col{order:2;position:sticky;top:16px}
+  #pv{width:auto;max-width:100%;max-height:calc(100vh - 230px)}
+}
+</style>
+<main class="wrap">
+  <section class="pv-col" id="pvCol" aria-label="미리보기와 저장">
+    <div class="pv-box">
+      <canvas id="pv" width="1240" height="1754" role="img" aria-label="달력 미리보기"></canvas>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary js-save" aria-label="고화질 PNG 이미지로 저장">고화질 PNG 저장</button>
+      <button type="button" class="btn js-print" aria-label="A4 세로로 인쇄">A4 인쇄</button>
+    </div>
+    <nav class="links" aria-label="추가 자료">
+      <a href="https://link.inpock.co.kr/wooliel" target="_blank" rel="noopener" aria-label="무료 자료 더 보기, 인포크링크 (새 탭에서 열림)">무료 자료 더 보기 · 인포크링크</a>
+      <span aria-hidden="true">|</span>
+      <a href="https://blog.naver.com/wooliel" target="_blank" rel="noopener" aria-label="블로그 (새 탭에서 열림)">블로그</a>
+    </nav>
+  </section>
+
+<style>
+.ctrl-col{display:flex;flex-direction:column;gap:16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 16px}
+.panel h2{font-size:21px;line-height:1.3;font-weight:800;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.panel h2 b{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-size:17px;flex:none}
+.hint{font-size:17px;color:var(--sub);margin-top:8px}
+.btn{min-height:52px;padding:10px 16px;border-radius:12px;border:2px solid var(--accent);background:#fff;color:var(--accent);font:inherit;font-size:18px;font-weight:700;cursor:pointer;line-height:1.25;touch-action:manipulation}
+.btn:hover{background:var(--soft)}
+.btn.primary,.btn[aria-pressed="true"]{background:var(--accent);color:#fff}
+.btn.primary:hover{background:#5A3820}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{min-height:48px;padding:6px 14px;font-size:17px}
+.btn.ghost{border-color:var(--line);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row>.btn{flex:1 1 140px}
+.drop{border:3px dashed #C9B396;border-radius:14px;background:var(--soft);padding:22px 14px;text-align:center;cursor:pointer;font-size:19px;font-weight:700;color:var(--accent)}
+.drop small{display:block;font-size:17px;font-weight:500;color:var(--sub);margin-top:4px}
+.drop.over{background:#EADBC4;border-color:var(--accent)}
+.photo-state{margin-top:12px;font-size:17px;color:var(--sub)}
+.slider{margin-top:14px}
+.slider label{display:flex;justify-content:space-between;font-size:18px;font-weight:700}
+.slider output{font-weight:500;color:var(--sub)}
+input[type=range]{width:100%;height:44px;accent-color:var(--accent);cursor:pointer}
+.months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.months .btn{padding:8px 4px}
+.themes{display:grid;gap:10px}
+.themes .btn{display:flex;align-items:center;gap:12px;text-align:left;justify-content:flex-start}
+.sw{display:inline-flex;gap:3px;flex:none}
+.sw i{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.25)}
+.field{display:block;margin-top:12px}
+.field:first-of-type{margin-top:0}
+.field span{display:block;font-size:18px;font-weight:700;margin-bottom:6px}
+.field input{width:100%;min-height:52px;font:inherit;font-size:18px;padding:10px 12px;border:2px solid #CDBBA4;border-radius:10px;background:#fff;color:var(--ink)}
+.field input:focus{border-color:var(--accent)}
+.memo-form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.memo-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.memo-list li{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;background:#FFFDF9}
+.memo-list li.cur{border-color:var(--accent-2);background:var(--soft)}
+.memo-list .go{flex:1;text-align:left;background:none;border:0;font:inherit;font-size:18px;color:var(--ink);cursor:pointer;min-height:48px;padding:4px}
+.memo-list .go b{color:var(--accent)}
+.empty{font-size:17px;color:var(--sub);margin-top:10px}
+.status{min-height:28px;font-size:18px;font-weight:700;color:var(--accent);margin-top:12px}
+.status.err{color:var(--warn)}
+.status button{margin-top:8px}
+</style>
+  <div class="ctrl-col" id="controls">
+
+    <section class="panel" aria-labelledby="h1">
+      <h2 id="h1"><b aria-hidden="true">1</b>사진 넣기</h2>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="사진 고르기. 사진 파일을 이곳에 끌어다 놓아도 됩니다.">
+        사진 고르기
+        <small>또는 사진을 여기로 끌어다 놓으세요</small>
+      </div>
+      <input type="file" id="file" accept="image/*" class="sr" tabindex="-1" aria-hidden="true">
+      <p class="photo-state" id="photoState" aria-live="polite">아직 사진이 없어요.</p>
+      <p class="hint">올린 사진은 지금 고른 달에 들어가고, 사진이 없는 다른 달에도 자동으로 쓰여요. 달마다 다른 사진을 넣으려면 달을 먼저 고른 뒤 사진을 올리세요.</p>
+
+      <div class="slider">
+        <label for="posY">세로 위치 <output id="posYo" for="posY">가운데</output></label>
+        <input type="range" id="posY" min="-100" max="100" step="1" value="0" aria-label="사진 세로 위치. 왼쪽은 사진 위쪽, 오른쪽은 아래쪽이 보입니다.">
+        <div class="row">
+          <button type="button" class="btn small" id="upBtn" aria-label="사진의 위쪽이 더 보이게 이동">▲ 위쪽 더 보기</button>
+          <button type="button" class="btn small" id="downBtn" aria-label="사진의 아래쪽이 더 보이게 이동">▼ 아래쪽 더 보기</button>
+        </div>
+      </div>
+      <div class="slider">
+        <label for="zoom">확대 <output id="zoomo" for="zoom">100%</output></label>
+        <input type="range" id="zoom" min="100" max="250" step="1" value="100" aria-label="사진 확대 비율">
+      </div>
+      <div class="slider">
+        <label for="posX">좌우 위치 <output id="posXo" for="posX">가운데</output></label>
+        <input type="range" id="posX" min="-100" max="100" step="1" value="0" aria-label="사진 좌우 위치">
+      </div>
+      <p class="hint">사진 비율에 따라 한쪽 방향은 움직이지 않을 수 있어요. 확대하면 모든 방향으로 움직일 수 있어요.</p>
+      <div class="row" style="margin-top:12px">
+        <button type="button" class="btn small ghost" id="resetPos">위치 처음으로</button>
+        <button type="button" class="btn small ghost" id="clearPhoto">이 달 사진 빼기</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="h2">
+      <h2 id="h2"><b aria-hidden="true">2</b>달 고르기</h2>
+      <div class="months" id="months" role="group" aria-label="2027년 월 선택"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h3">
+      <h2 id="h3"><b aria-hidden="true">3</b>테마 고르기</h2>
+      <div class="themes" id="themes" role="group" aria-label="테마 선택"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h4">
+      <h2 id="h4"><b aria-hidden="true">4</b>문구 넣기</h2>
+      <label class="field"><span>위쪽 제목</span>
+        <input type="text" id="title" maxlength="30" autocomplete="off" placeholder="비워 두면 제목 없이 만들어요">
+      </label>
+      <label class="field"><span>아래쪽 문구</span>
+        <input type="text" id="bottom" maxlength="40" autocomplete="off" placeholder="비워 두면 문구 없이 만들어요">
+      </label>
+      <p class="hint">글이 길면 글씨가 자동으로 조금 작아져요.</p>
+      <div class="row" style="margin-top:10px"><button type="button" class="btn small ghost" id="resetText">기본 문구로 되돌리기</button></div>
+    </section>
+
+    <section class="panel" aria-labelledby="h5">
+      <h2 id="h5"><b aria-hidden="true">5</b>기념일 메모</h2>
+      <form class="memo-form" id="memoForm" novalidate>
+        <label class="field"><span>날짜</span>
+          <input type="date" id="mDate" min="2027-01-01" max="2027-12-31" required>
+        </label>
+        <label class="field"><span>문구 (짧을수록 잘 보여요)</span>
+          <input type="text" id="mText" maxlength="16" autocomplete="off" placeholder="예: 결혼기념일" required>
+        </label>
+        <button type="submit" class="btn primary">메모 추가</button>
+      </form>
+      <p class="status" id="memoMsg" aria-live="polite"></p>
+      <ul class="memo-list" id="mList" aria-label="저장된 기념일 메모"></ul>
+      <p class="empty" id="mEmpty">아직 메모가 없어요. 생일·기념일·교회 행사를 넣어 보세요.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="h6">
+      <h2 id="h6"><b aria-hidden="true">6</b>저장·인쇄</h2>
+      <div class="row">
+        <button type="button" class="btn primary js-save" aria-label="고화질 PNG 이미지로 저장">고화질 PNG 저장</button>
+        <button type="button" class="btn js-print" aria-label="A4 세로로 인쇄">A4 인쇄</button>
+      </div>
+      <p class="hint">PNG는 A4 세로(2480×3508, 300dpi) 크기예요. 인쇄할 때는 용지 A4, 배율 ‘기본’ 또는 ‘100%’, 여백 ‘없음’을 고르면 가장 꽉 차게 나와요.</p>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+    </section>
+  </div>
+</main>
+
+<style>
+.foot{max-width:1240px;margin:0 auto;padding:8px 16px 40px;font-size:17px;color:var(--sub)}
+.ad-slot{max-width:1240px;margin:0 auto 24px;padding:0 16px;min-height:100px}
+.ad-slot:empty{display:none}
+#toPv{position:fixed;right:14px;bottom:14px;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+@media (min-width:960px){#toPv{display:none!important}}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(20,14,10,.78);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal[hidden]{display:none}
+.modal-box{background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:100%;overflow:auto;padding:16px;display:grid;gap:12px}
+.modal-box h2{font-size:21px}
+.modal-box img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;-webkit-touch-callout:default}
+#printArea{display:none}
+@page{size:A4 portrait;margin:0}
+@media print{
+  html,body{background:#fff!important;margin:0!important;padding:0!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;width:210mm;height:296.5mm;overflow:hidden;page-break-after:avoid;break-after:avoid}
+  #printImg{display:block;width:210mm;height:296.5mm;object-fit:contain;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+<footer class="foot">
+  <p>사진은 서버로 전송되지 않고 이 브라우저 안에서만 처리돼요. 제목·문구·메모는 이 기기에만 저장되고, 사진은 새로고침하면 사라져요.</p>
+</footer>
+
+<!-- =====================================================================
+     광고 영역 (Google AdSense) — 지금은 비어 있어 화면에 보이지 않습니다.
+     붙이는 방법:
+     1) 애드센스 승인 후 받은 <script async src="https://pagead2.googlesyndication.com/...">
+        를 <head> 안에 넣으세요.
+     2) 아래 div 안에 광고 단위 코드(<ins class="adsbygoogle" ...></ins> 와
+        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>)를 붙여 넣으세요.
+     3) 애드센스가 요구하는 ads.txt 파일은 "도메인 최상위"에 있어야 합니다.
+        GitHub Pages라면 '아이디.github.io' 저장소 루트(또는 연결한 개인 도메인 루트)에 두세요.
+        github.io 기본 주소는 승인이 까다로울 수 있어, 개인 도메인 연결을 권장합니다.
+     ===================================================================== -->
+<div id="ad-slot" class="ad-slot" aria-label="광고"></div>
+
+<button type="button" class="btn primary" id="toPv" hidden aria-label="미리보기로 올라가기">▲ 미리보기</button>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle" hidden>
+  <div class="modal-box">
+    <h2 id="mTitle">이미지가 준비됐어요</h2>
+    <p id="mDesc">자동 저장이 안 되면 아래 이미지를 <b>길게 눌러(휴대폰)</b> 또는 <b>오른쪽 클릭(PC)</b>해서 ‘이미지 저장’을 고르세요.</p>
+    <img id="mImg" alt="완성된 달력 이미지">
+    <button type="button" class="btn primary" id="mClose">닫기</button>
+  </div>
+</div>
+
+<div id="printArea" aria-hidden="true"><img id="printImg" alt=""></div>
+
+<script>
+{
+/* ---------- 기본 데이터 ---------- */
+const W = 2480, H = 3508;               // A4 세로 300dpi
+const PV_SCALE = 0.5;                    // 미리보기는 같은 그림을 절반 해상도로
+const CFONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic","맑은 고딕","Noto Sans KR","Nanum Gothic",sans-serif';
+const MONTH_EN = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+const WD = ['일','월','화','수','목','금','토'];
+const STORE_KEY = 'photoCal2027.v1';
+
+const THEMES = {
+  cream: { label:'따뜻한 감성 크림', sw:['#F4ECDF','#8B5E3C','#4A3A2C'],
+    bg:'#F4ECDF', title:'#5A4130', ink:'#4A3A2C', sub:'#8C7660', line:'#DCCDB8', strong:'#8B6B4A',
+    sun:'#C0392B', sat:'#2D62A0', accent:'#8B5E3C', memo:'#7A5530', photoBg:'#E8DCC9',
+    radius:40, border:'#D3C1A8', rowLw:2, strongLw:4 },
+  minimal: { label:'미니멀 화이트', sw:['#FFFFFF','#111111','#D32F2F'],
+    bg:'#FFFFFF', title:'#111111', ink:'#111111', sub:'#666666', line:'#111111', strong:'#111111',
+    sun:'#D32F2F', sat:'#1E5BBF', accent:'#111111', memo:'#444444', photoBg:'#EFEFEF',
+    radius:0, rowLw:1.5, strongLw:5 },
+  xmas: { label:'크리스마스·연말 카드', sw:['#1E4D33','#A82230','#C9A24A'],
+    bg:'#1E4D33', panel:'#FBF6EA', title:'#A82230', ink:'#1F3B2B', sub:'#5F6B5E', line:'#E2D3AE', strong:'#C9A24A',
+    sun:'#B3261E', sat:'#2B5C99', accent:'#A82230', memo:'#1E4D33', photoBg:'#EDE4CF', gold:'#C9A24A',
+    radius:24, photoStroke:'#C9A24A', frame:true, rowLw:2, strongLw:4 }
+};
+
+const HMAP = {};
+HOLIDAYS.forEach(h => { (HMAP[h.date] = HMAP[h.date] || []).push(h.name); });
+if (new Date(YEAR, 0, 1).getDay() !== 5) console.warn('요일 계산 확인 필요: 2027-01-01은 금요일이어야 합니다.');
+
+const pad = n => String(n).padStart(2, '0');
+const keyOf = (m, d) => `${YEAR}-${pad(m + 1)}-${pad(d)}`;
+const $ = id => document.getElementById(id);
+
+/* ---------- 상태 ---------- */
+const saved = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } })();
+const now = new Date();
+const state = {
+  theme: THEMES[saved.theme] ? saved.theme : 'cream',
+  month: Number.isInteger(saved.month) && saved.month >= 0 && saved.month < 12 ? saved.month : (now.getFullYear() === YEAR ? now.getMonth() : 0),
+  title: typeof saved.title === 'string' ? saved.title : DEFAULT_TITLE,
+  bottom: typeof saved.bottom === 'string' ? saved.bottom : DEFAULT_BOTTOM,
+  memos: Array.isArray(saved.memos) ? saved.memos.filter(x => x && /^2027-\d\d-\d\d$/.test(x.d) && typeof x.t === 'string') : [],
+  photos: {},     // 달별 사진 { img, x, y, z }
+  shared: null    // 사진 없는 달에 쓰는 최근 사진
+};
+function persist() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({ theme: state.theme, month: state.month, title: state.title, bottom: state.bottom, memos: state.memos })); } catch (e) {}
+}
+const photoFor = m => state.photos[m] || state.shared;
+
+/* ---------- 캔버스 도우미 ---------- */
+const font = (w, s) => `${w} ${s}px ${CFONT}`;
+function fitFont(ctx, text, weight, size, maxW, min) {
+  let s = size; ctx.font = font(weight, s);
+  while (s > min && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = font(weight, s); }
+  return s;
+}
+function ell(ctx, t, maxW) {
+  if (ctx.measureText(t).width <= maxW) return t;
+  let s = t;
+  while (s.length && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+  return s + '…';
+}
+function wrapText(ctx, text, maxW, maxLines) {
+  const lines = []; let cur = '';
+  for (const ch of text) {
+    const t = cur + ch;
+    if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = ch === ' ' ? '' : ch; }
+    else cur = t;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { const keep = lines.slice(0, maxLines); keep[maxLines - 1] = ell(ctx, keep[maxLines - 1] + '…', maxW).replace(/……$/, '…'); return keep; }
+  return lines;
+}
+function rr(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function hline(ctx, x1, x2, y, color, lw) {
+  ctx.strokeStyle = color; ctx.lineWidth = lw;
+  ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+}
+function star(ctx, x, y, r, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+/* ---------- 달력 그리기 (미리보기·PNG·인쇄 모두 이 함수 하나로) ---------- */
+function draw(ctx, k) {
+  const T = THEMES[state.theme], m = state.month;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+
+  let M = 150;
+  if (T.frame) {
+    // 크리스마스: 초록 테두리 + 금색 별·눈 장식 + 크림 종이
+    let s = 11;
+    const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 160; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      if (x > 100 && x < W - 100 && y > 100 && y < H - 100) continue;
+      if (rnd() < 0.35) star(ctx, x, y, 10 + rnd() * 14, T.gold);
+      else { ctx.globalAlpha = 0.6; ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(x, y, 4 + rnd() * 5, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+    ctx.fillStyle = T.panel; rr(ctx, 110, 110, W - 220, H - 220, 28); ctx.fill();
+    ctx.strokeStyle = T.gold; ctx.lineWidth = 6; rr(ctx, 110, 110, W - 220, H - 220, 28); ctx.stroke();
+    ctx.lineWidth = 2; rr(ctx, 134, 134, W - 268, H - 268, 18); ctx.stroke();
+    star(ctx, W / 2, 182, 26, T.gold);
+    M = 210;
+  } else if (T.border) {
+    ctx.strokeStyle = T.border; ctx.lineWidth = 3; ctx.strokeRect(70, 70, W - 140, H - 140);
+  }
+  const x0 = M, cw = W - 2 * M;
+
+  // 제목
+  const title = state.title.trim();
+  ctx.textAlign = 'center'; ctx.fillStyle = T.title;
+  if (title) { fitFont(ctx, title, 700, 104, cw, 56); ctx.fillText(title, W / 2, M + 100); }
+
+  // 사진
+  const py = M + 170, ph = T.frame ? 1300 : 1380;
+  drawPhoto(ctx, T, x0, py, cw, ph);
+
+  // 월 머리글
+  const hb = py + ph;
+  const mn = String(m + 1);
+  ctx.textAlign = 'left'; ctx.fillStyle = T.accent; ctx.font = font(700, 230);
+  ctx.fillText(mn, x0, hb + 270);
+  const mw = ctx.measureText(mn).width;
+  ctx.fillStyle = T.ink; ctx.font = font(700, 70); ctx.fillText(MONTH_EN[m], x0 + mw + 40, hb + 175);
+  ctx.fillStyle = T.sub; ctx.font = font(500, 58); ctx.fillText(`${YEAR}년 ${m + 1}월`, x0 + mw + 40, hb + 255);
+
+  // 요일
+  const wy = hb + 380, cwid = cw / 7;
+  ctx.textAlign = 'center'; ctx.font = font(700, 54);
+  WD.forEach((w, i) => { ctx.fillStyle = i === 0 ? T.sun : i === 6 ? T.sat : T.ink; ctx.fillText(w, x0 + cwid * i + cwid / 2, wy); });
+  const gTop = wy + 34;
+  hline(ctx, x0, x0 + cw, gTop, T.strong, T.strongLw);
+
+  // 날짜 칸
+  const first = new Date(YEAR, m, 1).getDay();
+  const days = new Date(YEAR, m + 1, 0).getDate();
+  const rows = Math.ceil((first + days) / 7);
+  const gBot = H - M - 190, ch = (gBot - gTop) / rows;
+  for (let r = 1; r <= rows; r++) hline(ctx, x0, x0 + cw, gTop + ch * r, r === rows ? T.strong : T.line, r === rows ? T.strongLw / 2 + 1 : T.rowLw);
+
+  for (let d = 1; d <= days; d++) {
+    const idx = first + d - 1, c = idx % 7, r = Math.floor(idx / 7);
+    const cx = x0 + cwid * c, cy = gTop + ch * r, mid = cx + cwid / 2;
+    const key = keyOf(m, d);
+    const hol = HMAP[key];
+    const memo = state.memos.filter(x => x.d === key).map(x => x.t).join(' · ');
+    ctx.fillStyle = hol || c === 0 ? T.sun : c === 6 ? T.sat : T.ink;
+    const ns = Math.min(78, ch * 0.44);
+    ctx.font = font(600, ns);
+    const nb = cy + 16 + ns * 0.9;
+    ctx.fillText(String(d), mid, nb);
+
+    const items = [];
+    if (hol) items.push({ t: hol.join(' · '), color: T.sun, w: 600 });
+    if (memo) items.push({ t: memo, color: T.memo, w: 600 });
+    if (!items.length) continue;
+    let y = nb + 14;
+    const avail = cy + ch - 8 - y;
+    const small = Math.max(24, Math.min(36, avail / (items.length * 1.18)));
+    const lh = small * 1.18, maxW = cwid - 18;
+    for (const it of items) {
+      ctx.font = font(it.w, small); ctx.fillStyle = it.color;
+      const lines = wrapText(ctx, it.t, maxW, items.length === 1 ? 2 : 1);
+      for (const ln of lines) {
+        if (y + lh > cy + ch - 4) break;
+        ctx.fillText(ell(ctx, ln, maxW), mid, y + small);
+        y += lh;
+      }
+    }
+  }
+
+  // 아래 문구
+  const bt = state.bottom.trim();
+  if (bt) {
+    ctx.fillStyle = T.ink; ctx.textAlign = 'center';
+    fitFont(ctx, bt, 500, 68, cw, 40);
+    ctx.fillText(bt, W / 2, H - M - 60);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+
+function drawPhoto(ctx, T, x, y, w, h) {
+  const P = photoFor(state.month);
+  ctx.save();
+  rr(ctx, x, y, w, h, T.radius); ctx.clip();
+  ctx.fillStyle = T.photoBg; ctx.fillRect(x, y, w, h);
+  if (P) {
+    const iw = P.img.width, ih = P.img.height;
+    const s = Math.max(w / iw, h / ih) * P.z;
+    const dw = iw * s, dh = ih * s, ex = dw - w, ey = dh - h;
+    const dx = x - ex * (P.x + 1) / 2, dy = y - ey * (P.y + 1) / 2;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(P.img, dx, dy, dw, dh);
+  } else {
+    const cx = x + w / 2, cy = y + h / 2;
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = T.sub; ctx.lineWidth = 10; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 220, cy + 60); ctx.lineTo(cx - 80, cy - 100); ctx.lineTo(cx + 20, cy + 10); ctx.lineTo(cx + 90, cy - 50); ctx.lineTo(cx + 220, cy + 60); ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + 130, cy - 150, 40, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = T.sub; ctx.textAlign = 'center'; ctx.font = font(600, 64);
+    ctx.fillText('사진을 올리면 여기에 들어가요', cx, cy + 210);
+  }
+  ctx.restore();
+  if (T.photoStroke) { ctx.strokeStyle = T.photoStroke; ctx.lineWidth = 6; rr(ctx, x, y, w, h, T.radius); ctx.stroke(); }
+}
+
+/* ---------- 미리보기 ---------- */
+const pv = $('pv'), pctx = pv.getContext('2d');
+let raf = 0;
+function render() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => {
+    raf = 0;
+    draw(pctx, PV_SCALE);
+    pv.setAttribute('aria-label', `${YEAR}년 ${state.month + 1}월 달력 미리보기, ${THEMES[state.theme].label} 테마${photoFor(state.month) ? ', 사진 있음' : ', 사진 없음'}`);
+  });
+}
+
+/* ---------- 상태 메시지 ---------- */
+const statusEl = $('status');
+function say(msg, isErr) {
+  statusEl.className = 'status' + (isErr ? ' err' : '');
+  statusEl.textContent = msg;
+}
+
+/* ---------- 사진 불러오기 (브라우저 안에서만) ---------- */
+function shrink(src, max) {
+  const w = src.width, h = src.height, s = Math.min(1, max / Math.max(w, h));
+  if (s === 1) return src;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  x.drawImage(src, 0, 0, c.width, c.height);
+  if (src.close) src.close();
+  return c;
+}
+function decodeWithImg(file) {
+  return new Promise(res => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => { URL.revokeObjectURL(u); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); res(null); };
+    im.src = u;
+  });
+}
+async function loadFile(file) {
+  if (!file) return;
+  const okType = /^image\//.test(file.type) || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name || '');
+  if (!okType) { say('사진(이미지) 파일만 올릴 수 있어요.', true); return; }
+  say('사진을 불러오는 중이에요…');
+  let src = null;
+  if (window.createImageBitmap) {
+    try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) { try { src = await createImageBitmap(file); } catch (e2) { src = null; } }
+  }
+  if (!src) src = await decodeWithImg(file);
+  if (!src || !src.width) {
+    say('이 사진은 열 수 없어요. 아이폰 HEIC 사진이면 JPG로 바꾸거나, 사진 앱에서 공유 → ‘사진 저장’ 후 다시 올려 주세요.', true);
+    return;
+  }
+  const img = shrink(src, 3600);
+  state.photos[state.month] = { img, x: 0, y: 0, z: 1 };
+  state.shared = { img, x: 0, y: 0, z: 1 };
+  syncPhotoUI(); render();
+  say(`${state.month + 1}월에 사진을 넣었어요. 사진 없는 달에도 같은 사진이 쓰여요.`);
+}
+
+const drop = $('drop'), fileIn = $('file');
+drop.addEventListener('click', () => fileIn.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); } });
+fileIn.addEventListener('change', () => { loadFile(fileIn.files[0]); fileIn.value = ''; });
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'dragend', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+// 페이지 어디에 놓아도 사진이 들어가고, 브라우저가 사진 파일을 열어 버리지 않게
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+// Ctrl+V로 복사한 사진 붙여넣기
+window.addEventListener('paste', e => {
+  const t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  for (const it of items) { if (it.kind === 'file' && /^image\//.test(it.type)) { loadFile(it.getAsFile()); e.preventDefault(); break; } }
+});
+
+/* ---------- 사진 위치 조절 ---------- */
+const posY = $('posY'), posX = $('posX'), zoom = $('zoom');
+const posLabel = (v, a, b) => v == 0 ? '가운데' : (v < 0 ? `${a} ${-v}` : `${b} ${v}`);
+function syncPhotoUI() {
+  const P = photoFor(state.month), own = !!state.photos[state.month];
+  [posY, posX, zoom, $('upBtn'), $('downBtn'), $('resetPos')].forEach(el => el.disabled = !P);
+  $('clearPhoto').disabled = !own;
+  $('photoState').textContent = !P ? '아직 사진이 없어요.' : own ? `${state.month + 1}월 전용 사진이 들어가 있어요.` : `${state.month + 1}월은 최근에 올린 사진을 함께 쓰고 있어요.`;
+  const p = P || { x: 0, y: 0, z: 1 };
+  posY.value = Math.round(p.y * 100); posX.value = Math.round(p.x * 100); zoom.value = Math.round(p.z * 100);
+  outs();
+}
+function outs() {
+  $('posYo').textContent = posLabel(+posY.value, '위쪽', '아래쪽');
+  $('posXo').textContent = posLabel(+posX.value, '왼쪽', '오른쪽');
+  $('zoomo').textContent = zoom.value + '%';
+}
+function setP(fn) { const P = photoFor(state.month); if (!P) return; fn(P); syncPhotoUI(); render(); }
+posY.addEventListener('input', () => setP(P => P.y = posY.value / 100));
+posX.addEventListener('input', () => setP(P => P.x = posX.value / 100));
+zoom.addEventListener('input', () => setP(P => P.z = zoom.value / 100));
+$('upBtn').addEventListener('click', () => setP(P => P.y = Math.max(-1, Math.round((P.y - 0.1) * 100) / 100)));
+$('downBtn').addEventListener('click', () => setP(P => P.y = Math.min(1, Math.round((P.y + 0.1) * 100) / 100)));
+$('resetPos').addEventListener('click', () => setP(P => { P.x = 0; P.y = 0; P.z = 1; }));
+$('clearPhoto').addEventListener('click', () => {
+  delete state.photos[state.month];
+  syncPhotoUI(); render();
+  say(`${state.month + 1}월 전용 사진을 뺐어요.`);
+});
+
+/* ---------- 달 선택 ---------- */
+const monthsEl = $('months');
+monthsEl.innerHTML = Array.from({ length: 12 }, (_, i) => `<button type="button" class="btn" data-m="${i}" aria-pressed="false" aria-label="${i + 1}월">${i + 1}월</button>`).join('');
+function setMonth(m) {
+  state.month = m;
+  monthsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.m === m)));
+  const md = $('mDate');
+  if (!md.value || +md.value.slice(5, 7) !== m + 1) md.value = keyOf(m, 1);
+  syncPhotoUI(); renderMemos(); render(); persist();
+}
+monthsEl.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (b) setMonth(+b.dataset.m); });
+
+/* ---------- 테마 ---------- */
+const themesEl = $('themes');
+themesEl.innerHTML = Object.entries(THEMES).map(([k, t]) =>
+  `<button type="button" class="btn" data-t="${k}" aria-pressed="false"><span class="sw" aria-hidden="true">${t.sw.map(c => `<i style="background:${c}"></i>`).join('')}</span>${t.label}</button>`).join('');
+function setTheme(k) {
+  state.theme = k;
+  themesEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === k)));
+  render(); persist();
+}
+themesEl.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) setTheme(b.dataset.t); });
+
+/* ---------- 문구 ---------- */
+const titleIn = $('title'), bottomIn = $('bottom');
+titleIn.value = state.title; bottomIn.value = state.bottom;
+titleIn.addEventListener('input', () => { state.title = titleIn.value; render(); persist(); });
+bottomIn.addEventListener('input', () => { state.bottom = bottomIn.value; render(); persist(); });
+$('resetText').addEventListener('click', () => {
+  state.title = titleIn.value = DEFAULT_TITLE;
+  state.bottom = bottomIn.value = DEFAULT_BOTTOM;
+  render(); persist();
+});
+
+/* ---------- 기념일 메모 ---------- */
+const mList = $('mList'), memoMsg = $('memoMsg');
+function memoSay(t, err) { memoMsg.className = 'status' + (err ? ' err' : ''); memoMsg.textContent = t; }
+function renderMemos() {
+  const list = state.memos.map((x, i) => ({ ...x, i })).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i);
+  mList.textContent = '';
+  list.forEach(x => {
+    const mm = +x.d.slice(5, 7), dd = +x.d.slice(8, 10), wd = WD[new Date(YEAR, mm - 1, dd).getDay()];
+    const li = document.createElement('li');
+    if (mm - 1 === state.month) li.className = 'cur';
+    const go = document.createElement('button');
+    go.type = 'button'; go.className = 'go';
+    const b = document.createElement('b'); b.textContent = `${mm}월 ${dd}일(${wd}) `;
+    go.append(b, document.createTextNode(x.t));
+    go.setAttribute('aria-label', `${mm}월 ${dd}일 ${x.t}, ${mm}월 달력 보기`);
+    go.addEventListener('click', () => setMonth(mm - 1));
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'btn small ghost'; del.textContent = '삭제';
+    del.setAttribute('aria-label', `${mm}월 ${dd}일 ${x.t} 메모 삭제`);
+    del.addEventListener('click', () => { state.memos.splice(x.i, 1); renderMemos(); render(); persist(); memoSay('메모를 지웠어요.'); });
+    li.append(go, del);
+    mList.append(li);
+  });
+  $('mEmpty').hidden = list.length > 0;
+}
+$('memoForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const d = $('mDate').value, t = $('mText').value.trim();
+  if (!/^2027-\d\d-\d\d$/.test(d)) { memoSay('2027년 날짜를 골라 주세요.', true); $('mDate').focus(); return; }
+  if (!t) { memoSay('문구를 적어 주세요.', true); $('mText').focus(); return; }
+  state.memos.push({ d, t });
+  $('mText').value = '';
+  const m = +d.slice(5, 7) - 1;
+  if (m !== state.month) setMonth(m); else { renderMemos(); render(); persist(); }
+  memoSay(`${m + 1}월 ${+d.slice(8, 10)}일에 ‘${t}’ 메모를 넣었어요.`);
+  $('mText').focus();
+});
+
+/* ---------- 고화질 이미지 만들기 ---------- */
+const ua = navigator.userAgent || '';
+const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp|Line\/|DaumApps|Barcelona|Threads|everytimeApp/i.test(ua);
+const embedded = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const isKakao = /KAKAOTALK/i.test(ua);
+if (inApp) {
+  $('inappBar').hidden = false;
+  if (isKakao) {
+    $('kakaoOut').hidden = false;
+    $('kakaoOut').addEventListener('click', () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); });
+  }
+}
+
+function makeBlob() {
+  return new Promise((resolve, reject) => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      draw(c.getContext('2d'), 1);
+      c.toBlob(b => { c.width = c.height = 0; b ? resolve(b) : reject(new Error('blob')); }, 'image/png');
+    } catch (e) { reject(e); }
+  });
+}
+let lastUrl = '';
+function freshUrl(blob) { if (lastUrl) URL.revokeObjectURL(lastUrl); lastUrl = URL.createObjectURL(blob); return lastUrl; }
+const fileName = () => `2027년_${pad(state.month + 1)}월_달력.png`;
+
+const modal = $('modal');
+let lastFocus = null;
+function openModal(url) {
+  lastFocus = document.activeElement;
+  $('mImg').src = url;
+  modal.hidden = false;
+  $('mClose').focus();
+}
+function closeModal() { modal.hidden = true; if (lastFocus) lastFocus.focus(); }
+$('mClose').addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', e => {
+  if (modal.hidden) return;
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'Tab') { e.preventDefault(); $('mClose').focus(); }
+});
+
+let busy = false;
+function setBusy(b) { busy = b; document.querySelectorAll('.js-save,.js-print').forEach(x => x.disabled = b); }
+
+async function savePng() {
+  if (busy) return;
+  setBusy(true); say('고화질 이미지를 만드는 중이에요… (몇 초 걸려요)');
+  try {
+    const url = freshUrl(await makeBlob());
+    const a = document.createElement('a');
+    a.href = url; a.download = fileName(); a.rel = 'noopener';
+    document.body.append(a); a.click(); a.remove();
+    if (inApp || embedded) {
+      openModal(url);
+      say('이미지가 준비됐어요. 저장이 안 되면 이미지를 길게 눌러 저장하세요.');
+    } else {
+      statusEl.className = 'status';
+      statusEl.textContent = `‘${fileName()}’ 저장을 시작했어요. 다운로드 폴더를 확인하세요. `;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn small ghost'; b.textContent = '저장이 안 됐다면 이미지로 열기';
+      b.addEventListener('click', () => openModal(url));
+      statusEl.append(document.createElement('br'), b);
+    }
+  } catch (e) {
+    say('이미지를 만들지 못했어요. 다른 앱을 닫거나 다른 브라우저에서 다시 해 보세요.', true);
+  } finally { setBusy(false); }
+}
+
+const printImg = $('printImg');
+let printReady = false;
+async function doPrint() {
+  if (busy) return;
+  setBusy(true); say('인쇄용 이미지를 준비하는 중이에요…');
+  try {
+    const url = URL.createObjectURL(await makeBlob());
+    if (printImg.dataset.url) URL.revokeObjectURL(printImg.dataset.url);
+    printImg.dataset.url = url;
+    printImg.src = url;
+    if (printImg.decode) { try { await printImg.decode(); } catch (e) {} }
+    else await new Promise(r => { printImg.onload = r; });
+    printReady = true;
+    say(embedded ? '이 미리보기 창에서는 인쇄가 막혀 있을 수 있어요. 실제 사이트 주소에서 열면 인쇄돼요.' : '인쇄 창이 열려요. 용지 A4·여백 없음을 확인하세요.');
+    try { window.print(); } catch (e) {}
+  } catch (e) {
+    say('인쇄 준비 중 문제가 생겼어요. PNG로 저장한 뒤 인쇄해 주세요.', true);
+  } finally { setBusy(false); }
+}
+// Ctrl+P로 바로 인쇄해도 지금 미리보기가 인쇄되게
+window.addEventListener('beforeprint', () => { if (!printReady) printImg.src = pv.toDataURL('image/png'); });
+window.addEventListener('afterprint', () => { printReady = false; });
+
+document.querySelectorAll('.js-save').forEach(b => b.addEventListener('click', savePng));
+document.querySelectorAll('.js-print').forEach(b => b.addEventListener('click', doPrint));
+
+/* ---------- 모바일: 미리보기로 돌아가기 버튼 ---------- */
+const toPv = $('toPv');
+if ('IntersectionObserver' in window) {
+  const pvObs = new IntersectionObserver(es => { toPv.hidden = es[0].isIntersecting; }, { threshold: 0.05 });
+  pvObs.observe(pv);
+}
+toPv.addEventListener('click', () => { $('pvCol').scrollIntoView({ behavior: 'smooth', block: 'start' }); pv.focus && pv.setAttribute('tabindex', '-1'); pv.focus({ preventScroll: true }); });
+
+/* ---------- 시작 ---------- */
+setTheme(state.theme);
+setMonth(state.month);
+renderMemos();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+}
+</script>
+</body>
+</html>
